@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 
 const WHATSAPP_NUMBER = "2349036639253";
@@ -40,6 +41,8 @@ const HERO_SLIDES = [
   { src: IMG.i1601, caption: "Thoughtfully finished interiors throughout" },
   { src: IMG.i1584, caption: "Every detail designed for comfort" },
 ];
+
+const GLOBAL_GALLERY = [IMG.cover, IMG.i1580full, IMG.i1578full, IMG.i1587, IMG.i1601, IMG.i1584, IMG.i1583, IMG.i1605];
 
 const DEFAULT_UNITS = [
   {
@@ -172,25 +175,71 @@ function Icon({ name, className }) {
 
 function HeroVideo() {
   const videoRef = useRef(null);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = 0.65;
+    if (typeof window === "undefined") return undefined;
+
+    const mediaQuery = window.matchMedia("(max-width: 768px), (prefers-reduced-motion: reduce)");
+    if (mediaQuery.matches) return undefined;
+
+    let timeoutId;
+    let idleId;
+
+    const loadVideo = () => setShouldLoadVideo(true);
+    const scheduleLoad = () => {
+      if ("requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(loadVideo, { timeout: 2000 });
+      } else {
+        timeoutId = window.setTimeout(loadVideo, 1200);
+      }
+    };
+
+    if (document.readyState === "complete") {
+      scheduleLoad();
+    } else {
+      window.addEventListener("load", scheduleLoad, { once: true });
     }
+
+    return () => {
+      window.removeEventListener("load", scheduleLoad);
+      if (idleId) window.cancelIdleCallback(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!videoRef.current || !shouldLoadVideo) return;
+    videoRef.current.playbackRate = 0.65;
+  }, [shouldLoadVideo]);
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#1B1411]">
-      <video
-        ref={videoRef}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        className="absolute top-1/2 left-1/2 w-full h-full min-w-full min-h-full object-cover -translate-x-1/2 -translate-y-1/2 scale-[3.5]"
-        src="/videos/AllVideo1.mp4"
+      <img
+        src={IMG.cover}
+        alt=""
+        fetchPriority="high"
+        loading="eager"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover scale-110"
       />
+      {shouldLoadVideo && (
+        <video
+          ref={videoRef}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          poster={IMG.cover}
+          onLoadedData={() => setVideoReady(true)}
+          className={`absolute top-1/2 left-1/2 w-full h-full min-w-full min-h-full object-cover -translate-x-1/2 -translate-y-1/2 scale-[3.5] transition-opacity duration-700 ${
+            videoReady ? "opacity-100" : "opacity-0"
+          }`}
+          src="/videos/AllVideo1.mp4"
+        />
+      )}
       <div className="absolute inset-0 bg-gradient-to-t from-[#1B1411]/85 via-[#1B1411]/40 to-[#1B1411]/10 pointer-events-none" />
     </div>
   );
@@ -329,7 +378,7 @@ export default function Home() {
   const unit = units.find((u) => u.id === selectedUnit);
   const total = nights > 0 ? nights * unit.price : 0;
   const galleryUnit = galleryUnitId === 'global' 
-    ? { id: 'global', name: "Photo Gallery", blurb: "A glimpse of Ese Imperial Homes.", gallery: [IMG.cover, IMG.i1580full, IMG.i1578full, IMG.i1587, IMG.i1601, IMG.i1584, IMG.i1583, IMG.i1605] }
+    ? { id: 'global', name: "Photo Gallery", blurb: "A glimpse of Ese Imperial Homes.", gallery: GLOBAL_GALLERY }
     : units.find((u) => u.id === galleryUnitId);
 
   const buildMessage = () => {
@@ -377,7 +426,7 @@ export default function Home() {
       <header className="sticky top-0 z-30 bg-[#F7F1E7]/95 backdrop-blur border-b border-[#E0D4C2]">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="EIH Logo" className="h-16 md:h-20 w-auto object-contain" />
+            <Image src="/logo.png" alt="EIH Logo" width={220} height={96} priority className="h-16 md:h-20 w-auto object-contain" />
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm uppercase tracking-[0.15em] text-[#4A4036] font-semibold">
             <a href="#apartments" className="hover:text-[#C4582E] transition-colors">
@@ -506,6 +555,8 @@ export default function Home() {
                 <img
                   src={u.cover}
                   alt={u.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <span className="absolute bottom-3 right-3 px-3 py-1.5 bg-[#1B1411]/60 text-[#F7F1E7] text-xs uppercase tracking-[0.2em] rounded-sm backdrop-blur-sm">
@@ -538,7 +589,7 @@ export default function Home() {
             Photo gallery
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-            {[IMG.cover, IMG.i1580full, IMG.i1578full, IMG.i1587, IMG.i1601, IMG.i1584, IMG.i1583, IMG.i1605].map(
+            {GLOBAL_GALLERY.map(
               (src, i) => (
                 <button
                   key={src + i}
@@ -547,7 +598,13 @@ export default function Home() {
                     i === 0 ? "col-span-2 row-span-2 h-64 md:h-full" : "h-32 md:h-48"
                   }`}
                 >
-                  <img src={src} alt="Ese Imperial Homes interior" className="w-full h-full object-cover" />
+                  <img
+                    src={src}
+                    alt="Ese Imperial Homes interior"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
                 </button>
               )
             )}
@@ -617,7 +674,13 @@ export default function Home() {
           </ul>
         </div>
         <div className="h-80 rounded-sm overflow-hidden border border-[#E0D4C2]">
-          <img src={IMG.i1605} alt="Ese Imperial Homes exterior" className="w-full h-full object-cover" />
+          <img
+            src={IMG.i1605}
+            alt="Ese Imperial Homes exterior"
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover"
+          />
         </div>
       </section>
 
@@ -737,7 +800,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-6 py-14 grid md:grid-cols-3 gap-10">
           <div>
             <div className="mb-4">
-              <img src="/logo.png" alt="EIH Logo" className="h-20 md:h-24 w-auto object-contain" />
+              <Image src="/logo.png" alt="EIH Logo" width={240} height={112} className="h-20 md:h-24 w-auto object-contain" />
             </div>
             <p className="text-sm text-[#B8A998] leading-relaxed">
               Ese Imperial Homes &amp; Apartments — luxury living, exceptional comfort, memorable

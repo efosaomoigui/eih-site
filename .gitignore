@@ -2,3 +2,5 @@ node_modules
 .next
 out
 .env*
+next-dev.log
+next-dev-clean.log
