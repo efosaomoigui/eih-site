@@ -3,7 +3,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-html {
+html {r
   scroll-behavior: smooth;
 }
 
